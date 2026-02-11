@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buscador de Jogos do Senhor</title>
+    <style>
+        :root { --primary: #9146ff; --bg: #0e0e10; --surface: #1f1f23; --text: #efeff1; }
+        body { font-family: sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 15px; display: flex; flex-direction: column; align-items: center; }
+        .container { width: 100%; max-width: 480px; }
+        h1 { font-size: 1.5rem; text-align: center; color: var(--primary); }
+        .search-box { background: var(--surface); padding: 20px; border-radius: 16px; border: 1px solid #333; }
+        textarea { width: 100%; height: 120px; background: #000; border: 1px solid #444; border-radius: 12px; color: #fff; padding: 12px; font-size: 16px; resize: none; box-sizing: border-box; }
+        button { width: 100%; padding: 16px; margin-top: 15px; border: none; border-radius: 12px; background-color: var(--primary); color: white; font-weight: bold; font-size: 16px; cursor: pointer; }
+        #results { margin-top: 20px; width: 100%; }
+        .game-card { background: var(--surface); border-radius: 16px; margin-bottom: 15px; overflow: hidden; border: 1px solid #333; }
+        .game-cover { width: 100%; height: 180px; object-fit: cover; background: #2a2a2e; }
+        .details { padding: 15px; }
+        .error-msg { color: #ff4e4e; background: rgba(255,0,0,0.1); padding: 10px; border-radius: 8px; font-size: 14px; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Detetive de Games</h1>
+    <div class="search-box">
+        <textarea id="desc" placeholder="Descreva o jogo..."></textarea>
+        <button id="btnBuscar">LOCALIZAR JOGO AGORA</button>
+    </div>
+    <div id="results"></div>
+</div>
+
+<script>
+    // Suas chaves confirmadas pelas fotos
+    const clientID = 'x9g3x3k9fbpdpc2u36u7o1lpnl0p0k';
+    const clientSecret = 'jkxqkc4e7raco61p66byp29cx864g2';
+    const proxy = "https://cors-anywhere.herokuapp.com/";
+
+    document.getElementById('btnBuscar').addEventListener('click', async () => {
+        const desc = document.getElementById('desc').value;
+        const resDiv = document.getElementById('results');
+        
+        if(desc.length < 5) return alert("Senhor, escreva um pouco mais.");
+        
+        resDiv.innerHTML = "<p style='text-align:center; color:#9146ff;'>Consultando arquivos secretos...</p>";
+
+        try {
+            // Passo 1: Token
+            const authRes = await fetch(`https://id.twitch.tv/oauth2/token?client_id=${clientID}&client_secret=${clientSecret}&grant_type=client_credentials`, { method: 'POST' });
+            const authData = await authRes.json();
+            
+            if(!authData.access_token) throw new Error("Falha na autenticação. Verifique as chaves.");
+
+            // Passo 2: Busca (Usando o Proxy que o senhor já ativou)
+            const query = `search "${desc}"; fields name, first_release_date, platforms.name, summary, cover.url; limit 5;`;
+            
+            const gameRes = await fetch(proxy + "https://api.igdb.com/v4/games", {
+                method: 'POST',
+                headers: {
+                    'Client-ID': clientID,
+                    'Authorization': `Bearer ${authData.access_token}`,
+                    'Accept': 'application/json',
+                    'x-requested-with': 'XMLHttpRequest'
+                },
+                body: query
+            });
+
+            if(gameRes.status === 403) throw new Error("O Proxy precisa ser reativado. Clique no link do CORS Anywhere.");
+
+            const games = await gameRes.json();
+            resDiv.innerHTML = "";
+
+            if (games.length === 0) {
+                resDiv.innerHTML = "<p style='text-align:center;'>Nenhum jogo encontrado com essa descrição, senhor.</p>";
+                return;
+            }
+
+            games.forEach(g => {
+                const year = g.first_release_date ? new Date(g.first_release_date * 1000).getFullYear() : "N/A";
+                let img = g.cover ? g.cover.url.replace('t_thumb', 't_cover_big').replace(/^\/\//, 'https://') : 'https://via.placeholder.com/150';
+                
+                resDiv.innerHTML += `
+                    <div class="game-card">
+                        <img src="${img}" class="game-cover">
+                        <div class="details">
+                            <b style="font-size:18px;">${g.name}</b>
+                            <p style="color:#9146ff; margin:5px 0;">${year} | ${g.platforms ? g.platforms[0].name : '---'}</p>
+                            <small style="color:#ccc;">${g.summary ? g.summary.substring(0, 100) + '...' : ''}</small>
+                        </div>
+                    </div>`;
+            });
+
+        } catch (err) {
+            resDiv.innerHTML = `<div class="error-msg"><b>Erro:</b> ${err.message}<br><br>Senhor, tente abrir este arquivo usando o navegador Chrome diretamente, em vez do gerenciador de arquivos.</div>`;
+        }
+    });
+</script>
+</body>
+</html>
